@@ -1,0 +1,7 @@
+<Solution>
+  <Configurations>
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Project Path="Silvermoon.vcxproj" Id="f01b0a6a-e550-4447-9eb9-65aa754ca03a" />
+</Solution>
