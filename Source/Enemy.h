@@ -2,7 +2,6 @@
 
 #include <SFML/Graphics.hpp>
 
-
 class Enemy
 {
 public:
@@ -24,7 +23,6 @@ public:
 	const sf::Sprite& GetSprite() const { return *sprite; }
 
 private:
-	void InitShape();
 	void InitVariables();
 	void InitSprite(sf::Texture* texture);
 

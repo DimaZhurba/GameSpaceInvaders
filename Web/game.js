@@ -4,9 +4,9 @@ const canvas = document.getElementById("game");
 // Отримуємо інструмент для малювання
 const ctx = canvas.getContext("2d");
 
-let player = null;
 let bullets = [];
 let enemies = [];
+let players = [];
 let sizes = null;
 let hud = null;
 let gameOver = false;
@@ -50,11 +50,11 @@ socket.onmessage = (event) => {
                 })
                 .catch(error => console.error("Failed to load game font:", error));
         }
-        if (state.player) player = state.player;
         if (typeof state.gameOver === "boolean") gameOver = state.gameOver;
         if (!gameOver && state.hud) hud = state.hud;
         if (Array.isArray(state.bullets)) bullets = state.bullets;
         if (Array.isArray(state.enemies)) enemies = state.enemies;
+        if (Array.isArray(state.players)) players = state.players;
     } catch (e) {
         console.error("Помилка розбору JSON від сервера:", e);
     }
@@ -100,7 +100,7 @@ function draw() {
         }
     }
 
-    if (player) {
+    for (const player of players) {
         if (textures.player?.complete && textures.player.naturalWidth) {
             ctx.drawImage(textures.player, player.x, player.y, sizes.player.width, sizes.player.height);
         } else {

@@ -8,6 +8,7 @@
 #include <fstream>
 #include <iostream>
 #include <iterator>
+#include <map>
 #include <mutex>
 #include <nlohmann/json.hpp>
 #include <queue>
@@ -106,6 +107,7 @@ int main() {
     // Черга подій та м'ютекс для синхронізації потоків
     std::queue<ClientEvent> eventQueue;
     std::mutex queueMutex;
+    std::map<const ix::WebSocket*, std::string> clientIds;
 
     // Helper to read local files (index.html, game.js, style.css)
     auto readFile = [](const std::string& path, std::string& outContent) -> bool {
@@ -155,17 +157,19 @@ int main() {
 
     // 2. Налаштування обробника подій від клієнтів (працює у фонових потоках)
     server.setOnClientMessageCallback(
-        [&eventQueue, &queueMutex, &initialSyncMessage](std::shared_ptr<ix::ConnectionState> connectionState,
+        [&eventQueue, &queueMutex, &clientIds, &initialSyncMessage](std::shared_ptr<ix::ConnectionState> connectionState,
             ix::WebSocket& webSocket,
             const ix::WebSocketMessagePtr& msg) {
                 std::lock_guard<std::mutex> lock(queueMutex);
                 std::string id = connectionState->getId();
 
                 if (msg->type == ix::WebSocketMessageType::Open) {
+                    clientIds[&webSocket] = id;
                     webSocket.send(initialSyncMessage);
                     eventQueue.push({ id, "", true, false });
                 }
                 else if (msg->type == ix::WebSocketMessageType::Close) {
+                    clientIds.erase(&webSocket);
                     eventQueue.push({ id, "", false, true });
                 }
                 else if (msg->type == ix::WebSocketMessageType::Message) {
@@ -230,16 +234,7 @@ int main() {
                 {"bullet", {{"width", bulletSize.x}, {"height", bulletSize.y}}},
                 {"enemy", {{"width", enemySize.x}, {"height", enemySize.y}}}
             }},
-            {"player", {
-                {"x", playerBounds.position.x},
-                {"y", playerBounds.position.y},
-                {"width", playerBounds.size.x},
-                {"height", playerBounds.size.y}
-            }},
             {"hud", {
-                {"points", game.GetPlayerPoints()},
-                {"health", game.GetPlayerHealth()},
-                {"maxHealth", game.GetPlayerMaxHealth()},
                 {"healthBar", {
                     {"x", healthBarBounds.position.x},
                     {"y", healthBarBounds.position.y},
@@ -254,18 +249,37 @@ int main() {
                 }}
             }},
             {"bullets", nlohmann::json::array()}, 
-            {"enemies", nlohmann::json::array()}
+            {"enemies", nlohmann::json::array()},
+            {"players", nlohmann::json::array()}
         };
-        for (const auto& bounds : game.GetBulletBounds()) {
+        for (const auto& bounds : game.GetBulletsBounds()) {
             gameState["bullets"].push_back({ {"x", bounds.position.x}, {"y", bounds.position.y} });
         }
-        for (const auto& bounds : game.GetEnemyBounds()) {
+        for (const auto& bounds : game.GetEnemiesBounds()) {
             gameState["enemies"].push_back({ {"x", bounds.position.x}, {"y", bounds.position.y} });
+        }
+        for (const auto& bounds : game.GetPlayersBounds()) {
+            gameState["players"].push_back({ { "x", bounds.position.x }, { "y", bounds.position.y } });
         }
 
         for (auto& client : server.getClients()) {
             if (client->getReadyState() == ix::ReadyState::Open) {
-                client->send(gameState.dump());
+                std::string clientId;
+                {
+                    std::lock_guard<std::mutex> lock(queueMutex);
+                    const auto clientIdEntry = clientIds.find(client.get());
+                    if (clientIdEntry == clientIds.end())
+                        continue;
+                    clientId = clientIdEntry->second;
+                }
+                if (!game.HasPlayer(clientId))
+                    continue;
+
+                nlohmann::json clientGameState = gameState;
+                clientGameState["hud"]["points"] = game.GetPlayerPoints(clientId);
+                clientGameState["hud"]["health"] = game.GetPlayerHealth(clientId);
+                clientGameState["hud"]["maxHealth"] = game.GetPlayerMaxHealth(clientId);
+                client->send(clientGameState.dump());
             }
         }
 

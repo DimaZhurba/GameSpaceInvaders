@@ -1,10 +1,11 @@
 #include "Bullet.h"
 
-Bullet::Bullet(sf::Texture* texture, float x, float y, float dirX, float dirY, float speed)
+Bullet::Bullet(sf::Texture* texture, float x, float y, float dirX, float dirY, float speed, const std::string& id)
 {
 	InitSprite(texture, x, y);
 	direction = { dirX, dirY };
 	movementSpeed = speed;
+	playerId = id;
 }
 
 Bullet::~Bullet()

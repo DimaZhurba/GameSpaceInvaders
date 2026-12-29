@@ -4,8 +4,9 @@
 
 static int hpDefault = 20000;
 
-Player::Player(float x, float y)
+Player::Player(std::string id, float x, float y)
 {
+	playerId = id;
 	InitVariables();
 	InitTexture();
 	InitSprite(x, y);
@@ -18,29 +19,30 @@ Player::~Player()
 
 void Player::UpdateInput()
 {
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A))
-		Move(-1.f, 0.f);
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D))
-		Move(1.f, 0.f);
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W))
-		Move(0.f, -1.f);
-	if (sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S))
-		Move(0.f, 1.f);
+	movingLeft = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::A);
+	movingRight = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::D);
+	movingUp = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::W);
+	movingDown = sf::Keyboard::isKeyPressed(sf::Keyboard::Key::S);
+	SetShooting(sf::Mouse::isButtonPressed(sf::Mouse::Button::Left));
 }
 
 void Player::UpdateIncomingInput(const GameEvent& event)
 {
-	if (event.type != "move")
-		return;
-
-	if (event.direction == MoveDirection::Left)
-		movingLeft = event.pressed;
-	if (event.direction == MoveDirection::Right)
-		movingRight = event.pressed;
-	if (event.direction == MoveDirection::Up)
-		movingUp = event.pressed;
-	if (event.direction == MoveDirection::Down)
-		movingDown = event.pressed;
+	if (event.type == "shoot")
+	{
+		SetShooting(event.pressed);
+	}
+	else if (event.type == "move")
+	{
+		if (event.direction == MoveDirection::Left)
+			movingLeft = event.pressed;
+		if (event.direction == MoveDirection::Right)
+			movingRight = event.pressed;
+		if (event.direction == MoveDirection::Up)
+			movingUp = event.pressed;
+		if (event.direction == MoveDirection::Down)
+			movingDown = event.pressed;
+	}
 }
 
 void Player::Update(const sf::RenderTarget& target)
@@ -159,8 +161,10 @@ void Player::InitTexture()
 void Player::InitSprite(const float x, const float y)
 {
 	sprite = new sf::Sprite(texture);
-	sprite->setPosition({ x, y });
-	//sprite->scale({ 0.5f, 0.5f });
+
+	const float xPos = x - sprite->getGlobalBounds().size.x / 2.f;
+	const float yPos = y - sprite->getGlobalBounds().size.y - 10.f;
+	sprite->setPosition({ xPos, yPos });
 
 	hpBar.setPosition({ 10.f, 70.f });
 	hpBar.setSize({ 200.f, 10.f });

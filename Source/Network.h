@@ -25,6 +25,8 @@ struct GameEvent
     std::string type;
     MoveDirection direction = MoveDirection::Up;
     bool pressed = false;
+    bool isConnect = false;
+    bool isDisconnect = false;
 };
 
 class Network

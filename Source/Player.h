@@ -1,13 +1,14 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include <string>
 #include "Network.h"
 
 class Player
 {
 public:
 
-	Player(float x = 0, float y = 0);
+	Player(std::string id, float x = 0, float y = 0);
 	~Player();
 
 	void UpdateInput();
@@ -19,9 +20,12 @@ public:
 	void Render(sf::RenderTarget& target);
 
 	void Move(const float x, const float y);
-	bool CanAttack() { return attackCooldown >= attackCooldownMax; }
+	bool GetShooting() const { return shooting; }
+	void SetShooting(const bool shoot) { shooting = shoot; }
+	bool CanAttack() const { return attackCooldown >= attackCooldownMax; }
 	void ResetAttackCooldown() { attackCooldown = 0.f; }
 
+	const std::string GetPlayerId() const { return playerId; }
 	const sf::Sprite& GetSprite() const { return *sprite; }
 	const sf::Texture& GetTexture() const { return texture; }
 	void SetPoints(const int p) { points = p; }
@@ -45,6 +49,8 @@ private:
 	void InitSprite(const float x, const float y);
 
 private:
+	std::string playerId;
+
 	sf::Sprite* sprite;
 	sf::Texture texture;
 
@@ -59,6 +65,7 @@ private:
 	float attackCooldown;
 	float attackCooldownMax;
 
+	bool shooting = false;
 	bool movingLeft = false;
 	bool movingRight = false;
 	bool movingUp = false;

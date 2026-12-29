@@ -23,16 +23,19 @@ public:
 	void Render();
 
 	const bool IsRunning() const;
+	const bool IsAnyPlayerDead() const;
 	const bool GetEndGame() const;
 
 	sf::Vector2u GetCanvasSize() const { return window->getSize(); }
-	sf::FloatRect GetPlayerBounds() const { return player.GetBounds(); }
-	int GetPlayerPoints() const { return player.GetPoints(); }
-	int GetPlayerHealth() const { return player.GetHealth(); }
-	int GetPlayerMaxHealth() const { return player.GetMaxHealth(); }
-	sf::FloatRect GetHealthBarBounds() const { return player.GetHealthBarBounds(); }
-	sf::FloatRect GetHealthBarBackgroundBounds() const { return player.GetHealthBarBackgroundBounds(); }
-	const sf::Texture& GetPlayerTexture() const { return player.GetTexture(); }
+	Player* GetFirstPlayer() const;
+	sf::FloatRect GetPlayerBounds() const { return players[0]->GetBounds(); }
+	int GetPlayerPoints(const std::string& playerId) const { return FindPlayer(playerId)->GetPoints(); }
+	int GetPlayerHealth(const std::string& playerId) const { return FindPlayer(playerId)->GetHealth(); }
+	int GetPlayerMaxHealth(const std::string& playerId) const { return FindPlayer(playerId)->GetMaxHealth(); }
+	bool HasPlayer(const std::string& playerId) const;
+	sf::FloatRect GetHealthBarBounds() const { return players[0]->GetHealthBarBounds(); }
+	sf::FloatRect GetHealthBarBackgroundBounds() const { return players[0]->GetHealthBarBackgroundBounds(); }
+	const sf::Texture& GetPlayerTexture() const { return players[0]->GetTexture(); }
 	const sf::Texture& GetBulletTexture() const { return *textures.at("BULLET"); }
 	const sf::Texture& GetEnemyTexture() const { return *textures.at("ENEMY"); }
 	const sf::Texture& GetBackgroundTexture() const { return *textures.at("BACKGROUND"); }
@@ -42,33 +45,28 @@ public:
 		return { static_cast<float>(size.x), static_cast<float>(size.y) };
 	}
 	sf::Vector2f GetEnemySize() const { return Enemy::GetSize(*textures.at("ENEMY")); }
-	std::vector<sf::FloatRect> GetBulletBounds() const
-	{
-		std::vector<sf::FloatRect> bounds;
-		bounds.reserve(bullets.size());
-		for (const auto* bullet : bullets)
-			bounds.push_back(bullet->GetBounds());
-		return bounds;
-	}
-	std::vector<sf::FloatRect> GetEnemyBounds() const
-	{
-		std::vector<sf::FloatRect> bounds;
-		bounds.reserve(enemies.size());
-		for (const auto* enemy : enemies)
-			bounds.push_back(enemy->GetBounds());
-		return bounds;
-	}
+
+	std::vector<sf::FloatRect> GetBulletsBounds() const;
+	std::vector<sf::FloatRect> GetEnemiesBounds() const;
+	std::vector<sf::FloatRect> GetPlayersBounds() const;
 
 private:
 	void InitVariables();
 	void InitWindow();
 	void InitFonts();
 	void InitTextures();
-	void CreateBullet();
+	void InitBackground();
+	void InitPlayer(const std::string& id);
+	void RemovePlayer(const std::string& id);
+	Player* FindPlayer(const std::string& id) const;
+
+	void CreateBullet(const Player* player);
 
 	void UpdateMousePositions();
 	void UpdateCollision();
-	void UpdatePlayer(sf::RenderTarget& target, const std::queue<GameEvent>& gameEvents);
+	void UpdateNetworkEvents(const std::queue<GameEvent>& gameEvents);
+	void UpdatePlayers(sf::RenderTarget& target);
+	void RenderPlayers(sf::RenderTarget& target);
 
 	void UpdateBullets();
 	void RenderBullets(sf::RenderTarget& target);
@@ -107,6 +105,6 @@ private:
 	std::vector<Enemy*> enemies;
 	std::vector<Bullet*> bullets;
 	std::map<std::string, sf::Texture*> textures;
-	Player player;
+	std::vector<Player*> players;
 };
 

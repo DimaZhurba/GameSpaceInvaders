@@ -8,13 +8,8 @@ Game::Game()
     InitTextures();
     InitFonts();
 	InitText();
-
-    background = new sf::Sprite(*textures["BACKGROUND"]);
-    background->setScale({ static_cast<float>(window->getSize().x) / background->getGlobalBounds().size.x,
-        static_cast<float>(window->getSize().y) / background->getGlobalBounds().size.y });
-
-	player.SetPosition({ static_cast<float>(window->getSize().x) / 2.f - player.GetSprite().getGlobalBounds().size.x / 2.f,
-		static_cast<float>(window->getSize().y) - player.GetSprite().getGlobalBounds().size.y - 10.f });
+    InitBackground();
+    InitPlayer("host");
 }
 
 Game::~Game()
@@ -37,6 +32,11 @@ Game::~Game()
     for (auto& enemy : enemies)
     {
         delete enemy;
+    }
+
+    for (auto& player : players)
+    {
+        delete player;
     }
 }
 
@@ -70,12 +70,13 @@ void Game::Update(const std::queue<GameEvent>& gameEvents)
 
     UpdateMousePositions();
     UpdateCollision();
-    UpdatePlayer(*window, gameEvents);
+    UpdateNetworkEvents(gameEvents);
+    UpdatePlayers(*window);
     UpdateBullets();
     UpdateEnemies();
     UpdateGui();
 
-    if (player.GetHealth() <= 0)
+    if (IsAnyPlayerDead())
         endGame = true;
 }
 
@@ -86,9 +87,9 @@ void Game::Render()
 		window->clear();
         window->draw(*background);
             
-		player.Render(*window);
         RenderBullets(*window);
         RenderEnemies(*window);
+        RenderPlayers(*window);
 		RenderGui(*window);
 
         if (GetEndGame())
@@ -103,9 +104,61 @@ const bool Game::IsRunning() const
 	return window && window->isOpen()/* && !GetEndGame()*/;
 }
 
+const bool Game::IsAnyPlayerDead() const
+{
+    for (auto& player : players)
+    {
+        if (player && player->GetHealth() <= 0)
+            return true;
+    }
+    return false;
+}
+
 const bool Game::GetEndGame() const
 {
 	return endGame;
+}
+
+Player* Game::GetFirstPlayer() const
+{
+    return players[0];
+}
+
+bool Game::HasPlayer(const std::string& playerId) const
+{
+    for (const auto* player : players)
+    {
+        if (player->GetPlayerId() == playerId)
+            return true;
+    }
+    return false;
+}
+
+std::vector<sf::FloatRect> Game::GetBulletsBounds() const
+{
+    std::vector<sf::FloatRect> bounds;
+    bounds.reserve(bullets.size());
+    for (const auto* bullet : bullets)
+        bounds.push_back(bullet->GetBounds());
+    return bounds;
+}
+
+std::vector<sf::FloatRect> Game::GetEnemiesBounds() const
+{
+    std::vector<sf::FloatRect> bounds;
+    bounds.reserve(enemies.size());
+    for (const auto* enemy : enemies)
+        bounds.push_back(enemy->GetBounds());
+    return bounds;
+}
+
+std::vector<sf::FloatRect> Game::GetPlayersBounds() const
+{
+    std::vector<sf::FloatRect> bounds;
+    bounds.reserve(players.size());
+    for (const auto* player : players)
+        bounds.push_back(player->GetBounds());
+    return bounds;
 }
 
 void Game::InitVariables()
@@ -154,10 +207,50 @@ void Game::InitTextures()
     }
 }
 
-void Game::CreateBullet()
+void Game::InitBackground()
 {
-	sf::Vector2f startPos = player.GetBulletStartPosition();
-    auto bullet = new Bullet(textures["BULLET"], startPos.x, startPos.y, 0.f, -1.f, 10.f);
+    background = new sf::Sprite(*textures["BACKGROUND"]);
+    background->setScale({ static_cast<float>(window->getSize().x) / background->getGlobalBounds().size.x,
+        static_cast<float>(window->getSize().y) / background->getGlobalBounds().size.y });
+}
+
+void Game::InitPlayer(const std::string& id)
+{
+    const float xPos = static_cast<float>(window->getSize().x) / 2.f;
+    const float yPos = static_cast<float>(window->getSize().y);
+
+    Player* player = new Player(id, xPos, yPos);
+    players.push_back(player);
+}
+
+void Game::RemovePlayer(const std::string& id)
+{
+    players.erase(std::remove_if(players.begin(), players.end(), [id](Player* player)
+        {
+            if (player->GetPlayerId() == id)
+            {
+                delete player;
+                return true;
+            }
+            return false;
+        }), players.end());
+}
+
+Player* Game::FindPlayer(const std::string& id) const
+{
+    for (auto* player : players)
+    {
+        if (player->GetPlayerId() == id)
+            return player;
+    }
+    std::cerr << "Player with id " << id << " not found!" << std::endl;
+    return nullptr;
+}
+
+void Game::CreateBullet(const Player* player)
+{
+	sf::Vector2f startPos = player->GetBulletStartPosition();
+    auto bullet = new Bullet(textures["BULLET"], startPos.x, startPos.y, 0.f, -1.f, 10.f, player->GetPlayerId());
     bullets.push_back(bullet);
 }
 
@@ -171,42 +264,58 @@ void Game::UpdateCollision()
 {
 }
 
-void Game::UpdatePlayer(sf::RenderTarget& target, const std::queue<GameEvent>& gameEvents)
+void Game::UpdateNetworkEvents(const std::queue<GameEvent>& gameEvents)
 {
     std::queue<GameEvent> localEvents = gameEvents;
     while (!localEvents.empty())
     {
         auto event = localEvents.front();
-        if (event.type == "quit")
+        /*if (event.type == "quit")
         {
             window->close();
             return;
+        }*/
+        if (event.isConnect)
+        {
+            InitPlayer(event.clientId);
         }
-        if (event.type == "shoot")
-            browserShooting = event.pressed;
-        player.UpdateIncomingInput(event);
+        else if (event.isDisconnect)
+        {
+            RemovePlayer(event.clientId);
+        }
+        else
+        {
+            Player* player = FindPlayer(event.clientId);
+            player->UpdateIncomingInput(event);
+        }
 
         localEvents.pop();
     }
+}
 
+void Game::UpdatePlayers(sf::RenderTarget& target)
+{
     if (window->hasFocus())
-    {
-        player.UpdateInput();
+        GetFirstPlayer()->UpdateInput();
 
-        if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) && player.CanAttack())
+    for (const auto& player : players)
+    {
+        if (player->GetShooting() && player->CanAttack())
         {
-            CreateBullet();
-            player.ResetAttackCooldown();
+            CreateBullet(player);
+            player->ResetAttackCooldown();
         }
-    }
 
-    if (browserShooting && player.CanAttack())
+        player->Update(target);
+    }
+}
+
+void Game::RenderPlayers(sf::RenderTarget& target)
+{
+    for (const auto& player : players)
     {
-        CreateBullet();
-        player.ResetAttackCooldown();
+        player->Render(*window);
     }
-
-    player.Update(target);
 }
 
 void Game::UpdateBullets()
@@ -260,27 +369,48 @@ void Game::UpdateEnemies()
     {
         enemies[i]->Update();
 
-        if (enemies[i]->GetBounds().position.y > window->getSize().y
-            || enemies[i]->GetBounds().findIntersection(player.GetBounds()))
+        if (enemies[i]->GetBounds().position.y > window->getSize().y)
         {
             delete enemies[i];
             enemies.erase(enemies.begin() + i);
 
-            player.TakeDamage(1);
+            for (auto* player : players)
+                player->TakeDamage(1);
+
             continue;
         }
+        
+        bool playerDamaged = false;
+        for (auto* player : players)
+        {
+            if (enemies[i]->GetBounds().findIntersection(player->GetBounds()))
+            {
+                delete enemies[i];
+                enemies.erase(enemies.begin() + i);
+
+                player->TakeDamage(1);
+                break;
+            }
+        }
+        if (playerDamaged)
+            continue;
 
         for (int j = bullets.size() - 1; j >= 0; --j)
         {
             if (bullets[j]->GetBounds().findIntersection(enemies[i]->GetBounds()))
             {
+                const std::string playerId = bullets[j]->GetPlayerId();
+
                 delete enemies[i];
                 enemies.erase(enemies.begin() + i);
 
                 delete bullets[j];
                 bullets.erase(bullets.begin() + j);
 
-                player.SetPoints(player.GetPoints() + 1);
+                if (Player* player = FindPlayer(playerId))
+                    player->SetPoints(player->GetPoints() + 1);
+                else
+                    std::cerr << "Couldn`t find bullet owner by id " << playerId << std::endl;
                 break;
             }
         }
@@ -315,8 +445,8 @@ void Game::InitText()
 void Game::UpdateText()
 {
     std::stringstream ss;
-    ss << "Points: " << player.GetPoints() << "\n"
-        << "Health: " << player.GetHealth() << "/" << player.GetMaxHealth();
+    ss << "Points: " << GetFirstPlayer()->GetPoints() << "\n"
+        << "Health: " << GetFirstPlayer()->GetHealth() << "/" << GetFirstPlayer()->GetMaxHealth();
 
     uiText->setString(ss.str());
 }

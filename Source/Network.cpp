@@ -19,7 +19,10 @@ std::queue<GameEvent> Network::ParseEventQueue(const std::queue<ClientEvent>& ev
 GameEvent Network::ParseEvent(const ClientEvent& event)
 {
 	GameEvent gameEvent;
+	gameEvent.clientId = event.clientId;
 	gameEvent.type = "None";
+	gameEvent.isConnect = event.isConnect;
+	gameEvent.isDisconnect = event.isDisconnect;
 
 	try
 	{
@@ -39,13 +42,11 @@ GameEvent Network::ParseEvent(const ClientEvent& event)
 			else
 				return gameEvent;
 
-			gameEvent.clientId = event.clientId;
 			gameEvent.type = type;
 			gameEvent.pressed = data.value("pressed", false);
 		}
 		else if (type == "shoot" || type == "quit")
 		{
-			gameEvent.clientId = event.clientId;
 			gameEvent.type = type;
 			gameEvent.pressed = data.value("pressed", false);
 		}
