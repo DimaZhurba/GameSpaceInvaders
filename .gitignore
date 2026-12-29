@@ -1,2 +1,4 @@
 .vs/
 Silvermoon/
+vcpkg_installed/
+Debug/

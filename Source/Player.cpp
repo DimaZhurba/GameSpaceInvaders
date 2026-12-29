@@ -2,6 +2,8 @@
 
 #include <iostream>
 
+static int hpDefault = 20000;
+
 Player::Player(float x, float y)
 {
 	InitVariables();
@@ -26,8 +28,32 @@ void Player::UpdateInput()
 		Move(0.f, 1.f);
 }
 
+void Player::UpdateIncomingInput(const GameEvent& event)
+{
+	if (event.type != "move")
+		return;
+
+	if (event.direction == MoveDirection::Left)
+		movingLeft = event.pressed;
+	if (event.direction == MoveDirection::Right)
+		movingRight = event.pressed;
+	if (event.direction == MoveDirection::Up)
+		movingUp = event.pressed;
+	if (event.direction == MoveDirection::Down)
+		movingDown = event.pressed;
+}
+
 void Player::Update(const sf::RenderTarget& target)
 {
+	if (movingLeft)
+		Move(-1.f, 0.f);
+	if (movingRight)
+		Move(1.f, 0.f);
+	if (movingUp)
+		Move(0.f, -1.f);
+	if (movingDown)
+		Move(0.f, 1.f);
+
 	UpdateWindowBoundsCollision(target);
 	UpdateAttack();
 
@@ -114,7 +140,7 @@ sf::Vector2f Player::GetBulletStartPosition() const
 void Player::InitVariables()
 {
 	speed = 15.f;
-	hp = 20;
+	hp = hpDefault;
 	hpMax = hp;
 	points = 0;
 

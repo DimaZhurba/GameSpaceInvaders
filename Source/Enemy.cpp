@@ -2,12 +2,11 @@
 #include <iostream>
 #include <numbers>
 
-Enemy::Enemy(const sf::RenderTarget& target)
-	: texture(std::make_unique<sf::Texture>())
+Enemy::Enemy(sf::Texture* texture, const sf::RenderTarget& target)
 {
 	InitVariables();
 	InitShape();
-	InitSprite(target);
+	InitSprite(texture);
 	//shape.setPosition({ x, y });
 	//shape.setFillColor(sf::Color(rand() % 255, rand() % 255, rand() % 255, 255));
 
@@ -48,13 +47,8 @@ void Enemy::InitVariables()
 	speed = 3.f;
 }
 
-void Enemy::InitSprite(const sf::RenderTarget& target)
+void Enemy::InitSprite(sf::Texture* texture)
 {
-	const char* texturePath = "Textures/Wraith_up.png";
-
-	if (!texture->loadFromFile(texturePath))
-		std::cout << "Error: Could not load enemy texture: " << texturePath << std::endl;
-
 	sprite = std::make_unique<sf::Sprite>(*texture);
 	//const float x = static_cast<float>(rand() % static_cast<int>(target.getSize().x - sprite->getGlobalBounds().size.x));
 	//const float y = static_cast<float>(rand() % static_cast<int>(target.getSize().y - sprite->getGlobalBounds().size.y));

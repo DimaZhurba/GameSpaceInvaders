@@ -60,29 +60,17 @@ void Game::PollEvents()
                 break;
             }
         }
-
-        if (!GetEndGame())
-        {
-            player.UpdateInput();
-
-            if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) && player.CanAttack())
-            {
-                CreateBullet();
-                player.ResetAttackCooldown();
-            }
-        }
     }
 }
 
-void Game::Update()
+void Game::Update(const std::queue<GameEvent>& gameEvents)
 {
     if (GetEndGame())
         return;
 
     UpdateMousePositions();
     UpdateCollision();
-
-    player.Update(*window);
+    UpdatePlayer(*window, gameEvents);
     UpdateBullets();
     UpdateEnemies();
     UpdateGui();
@@ -132,7 +120,7 @@ void Game::InitVariables()
 void Game::InitWindow()
 {
 	videoMode.size = sf::Vector2u(800, 600);
-	window = new sf::RenderWindow(videoMode, "Game 3", sf::Style::Titlebar | sf::Style::Close);
+	window = new sf::RenderWindow(videoMode, "Space Invaders", sf::Style::Titlebar | sf::Style::Close);
 	window->setFramerateLimit(60);
 	window->setVerticalSyncEnabled(false);
 }
@@ -158,6 +146,12 @@ void Game::InitTextures()
     {
         std::cout << "Error: Could not load background texture!" << std::endl;
     }
+
+    textures["ENEMY"] = new sf::Texture();
+    if (!textures["ENEMY"]->loadFromFile("Textures/Wraith_up.png"))
+    {
+        std::cout << "Error: Could not load enemy texture: Textures/Wraith_up.png" << std::endl;
+    }
 }
 
 void Game::CreateBullet()
@@ -175,6 +169,44 @@ void Game::UpdateMousePositions()
 
 void Game::UpdateCollision()
 {
+}
+
+void Game::UpdatePlayer(sf::RenderTarget& target, const std::queue<GameEvent>& gameEvents)
+{
+    std::queue<GameEvent> localEvents = gameEvents;
+    while (!localEvents.empty())
+    {
+        auto event = localEvents.front();
+        if (event.type == "quit")
+        {
+            window->close();
+            return;
+        }
+        if (event.type == "shoot")
+            browserShooting = event.pressed;
+        player.UpdateIncomingInput(event);
+
+        localEvents.pop();
+    }
+
+    if (window->hasFocus())
+    {
+        player.UpdateInput();
+
+        if (sf::Mouse::isButtonPressed(sf::Mouse::Button::Left) && player.CanAttack())
+        {
+            CreateBullet();
+            player.ResetAttackCooldown();
+        }
+    }
+
+    if (browserShooting && player.CanAttack())
+    {
+        CreateBullet();
+        player.ResetAttackCooldown();
+    }
+
+    player.Update(target);
 }
 
 void Game::UpdateBullets()
@@ -205,7 +237,7 @@ void Game::RenderBullets(sf::RenderTarget& target)
 void Game::SpawnEnemy()
 {
 
-    auto enemy = new Enemy(*window);
+    auto enemy = new Enemy(textures["ENEMY"], *window);
     enemies.push_back(enemy);
 }
 

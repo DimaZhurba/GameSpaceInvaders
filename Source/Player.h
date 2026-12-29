@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SFML/Graphics.hpp>
+#include "Network.h"
 
 class Player
 {
@@ -10,6 +11,7 @@ public:
 	~Player();
 
 	void UpdateInput();
+	void UpdateIncomingInput(const GameEvent& event);
 	void Update(const sf::RenderTarget& target);
 	void UpdateWindowBoundsCollision(const sf::RenderTarget& target);
 	void UpdateAttack();
@@ -21,11 +23,14 @@ public:
 	void ResetAttackCooldown() { attackCooldown = 0.f; }
 
 	const sf::Sprite& GetSprite() const { return *sprite; }
+	const sf::Texture& GetTexture() const { return texture; }
 	void SetPoints(const int p) { points = p; }
 	int GetPoints() const { return points; }
 	void SetHealth(const int h) { hp = h; }
 	int GetHealth() const { return hp; }
 	int GetMaxHealth() const { return hpMax; }
+	sf::FloatRect GetHealthBarBounds() const { return { hpBar.getPosition(), hpBar.getSize() }; }
+	sf::FloatRect GetHealthBarBackgroundBounds() const { return { hpBarBack.getPosition(), hpBarBack.getSize() }; }
 	void TakeDamage(int damage);
 	void GainHealth(int health);
 	sf::FloatRect GetBounds() const { return sprite->getGlobalBounds(); }
@@ -54,5 +59,9 @@ private:
 	float attackCooldown;
 	float attackCooldownMax;
 
+	bool movingLeft = false;
+	bool movingRight = false;
+	bool movingUp = false;
+	bool movingDown = false;
 };
 
